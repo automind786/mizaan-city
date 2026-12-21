@@ -51,7 +51,7 @@ jobs:
           EOSET
 
       - name: Export Android APK
-        run: godot --headless --verbose --export-debug "Android" build/android/mizaan-city.apk
+        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
