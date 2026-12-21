@@ -39,14 +39,13 @@ jobs:
             -storepass android -alias androiddebugkey \
             -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "${HOME}/.config/godot/editor_settings-4.tres"
-          cat "${HOME}/.config/godot/editor_settings-4.tres"
-          ls -la "$ANDROID_HOME/build-tools"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "${HOME}/.config/godot/editor_settings-4.3.tres"
 
       - name: Import & Export Android APK
         run: |
+          ls -la ~/.local/share/godot/export_templates/4.3.stable/android_debug.apk
           godot --headless --editor --quit
-          ls -la ~/.local/share/godot/export_templates/4.3.stable/android_debug.apk godot --headless --export-debug "Android" build/android/mizaan-city.apkgodot --headless --export-debug "Android" build/android/mizaan-city.apk godot --headless --export-debug "Android" build/android/mizaan-city.apk
+          godot --headless --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
