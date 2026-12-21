@@ -46,7 +46,7 @@ jobs:
       - name: Import & Export Android APK
         run: |
           godot --headless --editor --quit
-          godot --headless --export-debug "Android" build/android/mizaan-city.apk
+          ls -la ~/.local/share/godot/export_templates/4.3.stable/android_debug.apk godot --headless --export-debug "Android" build/android/mizaan-city.apkgodot --headless --export-debug "Android" build/android/mizaan-city.apk godot --headless --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
