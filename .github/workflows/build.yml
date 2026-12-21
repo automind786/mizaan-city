@@ -37,6 +37,7 @@ jobs:
           relative_project_path: ./
           use_preset_export_path: true
           export_debug: true
+          verbose: true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
