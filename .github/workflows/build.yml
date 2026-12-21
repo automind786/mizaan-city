@@ -17,9 +17,15 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Setup Godot templates, Java SDK & debug keystore
+      - name: Verify Godot templates & Android SDK
         run: |
           mkdir -p ~/.local/share/godot/ ~/.config/godot/ build/android
+          echo "HOME=$HOME"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          ls -la /root/.local/share/godot/export_templates/ || true
+          ls -la "${ANDROID_HOME:-/opt/android-sdk}/build-tools/" || true
+
           if [ -d /root/.local/share/godot/export_templates ] && [ ! -e ~/.local/share/godot/export_templates ]; then
             ln -s /root/.local/share/godot/export_templates ~/.local/share/godot/export_templates
           fi
@@ -31,7 +37,7 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
           JAVA_DIR=$(dirname $(dirname $(readlink -f $(which java))))
-          SDK_DIR="${ANDROID_HOME:-/usr/lib/android-sdk}"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
 
           cat << EOSET > "${HOME}/.config/godot/editor_settings-4.3.tres"
           [gd_resource type="EditorSettings" format=3]
@@ -45,7 +51,7 @@ jobs:
           EOSET
 
       - name: Export Android APK
-        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
+        run: godot --headless --verbose --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
