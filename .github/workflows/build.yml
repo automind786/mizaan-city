@@ -3,6 +3,8 @@ name: Build Mizaan City APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
@@ -17,24 +19,23 @@ jobs:
 
       - name: Setup Godot templates, Java SDK & debug keystore
         run: |
-          mkdir -p /root/.local/share/godot/export_templates
-          mkdir -p /github/home/.local/share/godot/
-          mkdir -p /github/home/.config/godot/
-          if [ -d /root/.local/share/godot/export_templates ]; then
-            ln -sfn /root/.local/share/godot/export_templates /github/home/.local/share/godot/export_templates
-          fi
+          mkdir -p /github/home/.local/share/godot/ /github/home/.config/godot/
+          rm -rf /github/home/.local/share/godot/export_templates
+          ln -sfn /root/.local/share/godot/export_templates /github/home/.local/share/godot/export_templates
+          ls -la /root/.local/share/godot/export_templates/ || true
           keytool -genkeypair -v \
             -keystore /github/home/debug.keystore \
             -storepass android -alias androiddebugkey \
             -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
           JAVA_DIR=$(dirname $(dirname $(readlink -f $(which java))))
+          SDK_DIR="${ANDROID_HOME:-/usr/lib/android-sdk}"
           cat << EOSET > /github/home/.config/godot/editor_settings-4.3.tres
           [gd_resource type="EditorSettings" format=3]
 
           [resource]
           export/android/java_sdk_path = "${JAVA_DIR}"
-          export/android/android_sdk_path = "${ANDROID_HOME:-/usr/lib/android-sdk}"
+          export/android/android_sdk_path = "${SDK_DIR}"
           export/android/debug_keystore = "/github/home/debug.keystore"
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
@@ -44,7 +45,7 @@ jobs:
         run: mkdir -p build/android
 
       - name: Export Android APK
-        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
+        run: godot --headless --verbose --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
