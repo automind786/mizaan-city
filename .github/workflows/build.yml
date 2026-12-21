@@ -17,17 +17,18 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Verify Godot templates & Android SDK
+      - name: Setup Godot templates, SDK 34 & debug keystore
         run: |
           mkdir -p ~/.local/share/godot/ ~/.config/godot/ build/android
-          echo "HOME=$HOME"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls -la /root/.local/share/godot/export_templates/ || true
-          ls -la "${ANDROID_HOME:-/opt/android-sdk}/build-tools/" || true
-
           if [ -d /root/.local/share/godot/export_templates ] && [ ! -e ~/.local/share/godot/export_templates ]; then
             ln -s /root/.local/share/godot/export_templates ~/.local/share/godot/export_templates
+          fi
+
+          # Ensure Android build-tools 34.0.0 matches Godot 4.3 default target SDK
+          SDK_DIR="${ANDROID_HOME:-/usr/lib/android-sdk}"
+          if [ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+            "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34"
           fi
 
           keytool -genkeypair -v \
@@ -37,7 +38,6 @@ jobs:
             -dname "CN=Android Debug,O=Android,C=US"
 
           JAVA_DIR=$(dirname $(dirname $(readlink -f $(which java))))
-          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
 
           cat << EOSET > "${HOME}/.config/godot/editor_settings-4.3.tres"
           [gd_resource type="EditorSettings" format=3]
