@@ -11,37 +11,24 @@ on:
 jobs:
   export-android:
     runs-on: ubuntu-latest
-    container:
-      image: barichello/godot-ci:4.3
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Setup Godot templates, SDK 34 & debug keystore
-        run: |
-          mkdir -p ~/.local/share/godot/ ~/.config/godot/ build/android
-          if [ -d /root/.local/share/godot/export_templates ] && [ ! -e ~/.local/share/godot/export_templates ]; then
-            ln -s /root/.local/share/godot/export_templates ~/.local/share/godot/export_templates
-          fi
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-          SDK_DIR="${ANDROID_HOME:-/usr/lib/android-sdk}"
-          if [ -x "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-            "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34"
-          fi
-
-          keytool -genkeypair -v \
-            -keystore "${HOME}/debug.keystore" \
-            -storepass android -alias androiddebugkey \
-            -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-
-          JAVA_DIR=$(dirname $(dirname $(readlink -f $(which java))))
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_DIR" "$SDK_DIR" "$HOME" > "${HOME}/.config/godot/editor_settings-4.3.tres"
-          cat "${HOME}/.config/godot/editor_settings-4.3.tres"
-
-      - name: Export Android APK
-        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
+      - name: Export Android APK (Ready-made Action)
+        uses: firebelley/godot-export@v6.0.0
+        with:
+          godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          relative_project_path: ./
+          use_preset_export_path: true
+          export_debug: true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
