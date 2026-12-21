@@ -39,13 +39,18 @@ jobs:
             -storepass android -alias androiddebugkey \
             -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
+          # Ensure Godot 4.3 editor_settings uses exact path format
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "${HOME}/.config/godot/editor_settings-4.3.tres"
 
-      - name: Import & Export Android APK
+      - name: Export Android APK (with full diagnostics)
         run: |
-          ls -la ~/.local/share/godot/export_templates/4.3.stable/android_debug.apk
           godot --headless --editor --quit
-          godot --headless --export-debug "Android" build/android/mizaan-city.apk
+          godot --headless --export-debug "Android" build/android/mizaan-city.apk 2>&1 || true
+          echo "=== CHECK OUTPUT ==="
+          ls -la build/android/ || true
+          echo "=== EXPORT ERROR CHECK ==="
+          godot --headless --verbose --export-debug "Android" build/android/mizaan-city.apk 2>&1 | grep -iE "error|warn|fail|sdk|java|keystore|template|preset|android|missing|not found" | tail -n 40
+          test -f build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
