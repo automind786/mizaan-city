@@ -17,35 +17,16 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
-      - name: Setup Godot templates, Java SDK & debug keystore
+      - name: Create build folder & link templates
         run: |
-          mkdir -p /github/home/.local/share/godot/ /github/home/.config/godot/
-          rm -rf /github/home/.local/share/godot/export_templates
-          ln -sfn /root/.local/share/godot/export_templates /github/home/.local/share/godot/export_templates
-          ls -la /root/.local/share/godot/export_templates/ || true
-          keytool -genkeypair -v \
-            -keystore /github/home/debug.keystore \
-            -storepass android -alias androiddebugkey \
-            -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          JAVA_DIR=$(dirname $(dirname $(readlink -f $(which java))))
-          SDK_DIR="${ANDROID_HOME:-/usr/lib/android-sdk}"
-          cat << EOSET > /github/home/.config/godot/editor_settings-4.3.tres
-          [gd_resource type="EditorSettings" format=3]
-
-          [resource]
-          export/android/java_sdk_path = "${JAVA_DIR}"
-          export/android/android_sdk_path = "${SDK_DIR}"
-          export/android/debug_keystore = "/github/home/debug.keystore"
-          export/android/debug_keystore_user = "androiddebugkey"
-          export/android/debug_keystore_pass = "android"
-          EOSET
-
-      - name: Create build folder
-        run: mkdir -p build/android
+          mkdir -p build/android
+          mkdir -p ~/.local/share/godot/
+          if [ -d /root/.local/share/godot/export_templates ] && [ ! -e ~/.local/share/godot/export_templates ]; then
+            ln -s /root/.local/share/godot/export_templates ~/.local/share/godot/export_templates
+          fi
 
       - name: Export Android APK
-        run: godot --headless --verbose --export-debug "Android" build/android/mizaan-city.apk
+        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
