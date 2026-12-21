@@ -1,0 +1,28 @@
+name: Build Mizaan City APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  export-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Create build folder
+        run: mkdir -p build/android
+
+      - name: Export Android APK
+        run: godot --headless --export-debug "Android" build/android/mizaan-city.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mizaan-city-apk
+          path: build/android/mizaan-city.apk
