@@ -11,6 +11,14 @@ var face: float = 1.0
 var walk: float = 0.0
 var t: float = 0.0
 var night: float = 0.0
+var game_minute: int = 510
+var game_day: int = 1
+var clock_acc: float = 0.0
+var weather: String = "Sunny"
+var weather_acc: float = 0.0
+var traffic_acc: float = 0.0
+var traffic_state: int = 0
+var rain_drops: Array[Vector2] = []
 var joy_on: bool = false
 var joy_from: Vector2 = Vector2.ZERO
 var joy_to: Vector2 = Vector2.ZERO
@@ -47,6 +55,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.game = self
 	add_child(hud)
+	for i: int in range(36):
+		rain_drops.append(Vector2(randf_range(0.0, MAP.x), randf_range(0.0, MAP.y)))
 	D.save(s)
 
 func max_energy() -> int:
@@ -133,7 +143,29 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	t += dt
-	night = clampf(0.5 - cos(t * TAU / 120.0), 0.0, 1.0)
+	clock_acc += dt
+	if clock_acc >= 0.25:
+		clock_acc = 0.0
+		game_minute += 1
+		if game_minute >= 1440:
+			game_minute = 0
+			game_day += 1
+	weather_acc += dt
+	if weather_acc >= 45.0:
+		weather_acc = 0.0
+		var wlist: Array[String] = ["Sunny", "Breezy", "Light Rain"]
+		weather = wlist[randi() % 3]
+	traffic_acc += dt
+	if traffic_acc >= 5.0:
+		traffic_acc = 0.0
+		traffic_state = (traffic_state + 1) % 3
+	if weather == "Light Rain":
+		for i: int in range(rain_drops.size()):
+			var rp: Vector2 = rain_drops[i] + Vector2(60.0, 220.0) * dt
+			if rp.y > MAP.y or rp.x > MAP.x:
+				rp = Vector2(randf_range(-40.0, MAP.x), -20.0)
+			rain_drops[i] = rp
+	night = clampf(sin(float(game_minute) / 1440.0 * TAU + PI * 0.5) * 0.5 + 0.5, 0.0, 0.85)
 	if joy_on and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		joy_on = false
 	var dir: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -148,6 +180,7 @@ func _process(dt: float) -> void:
 		if absf(dir.x) > 0.1:
 			face = signf(dir.x)
 	cam.position = player
+	_draw_extra_lights()
 	for f: Dictionary in fx:
 		f["p"] = Vector2(f["p"]) + Vector2(f["v"]) * dt
 		f["life"] = float(f["life"]) - dt
@@ -287,6 +320,7 @@ func _draw_lights() -> void:
 		var a: Vector2 = away.normalized()
 		var o: Vector2 = player + a * 110
 		lights.draw_colored_polygon(PackedVector2Array([o + a * 30, o + a.orthogonal() * 18, o - a.orthogonal() * 18]), Color.GOLD)
+	_draw_extra_lights()
 	for f: Dictionary in fx:
 		var c: Color = f["c"]
 		c.a = minf(1.0, float(f["life"]))
@@ -294,3 +328,16 @@ func _draw_lights() -> void:
 			lights.draw_circle(f["p"], 6, c)
 		else:
 			lights.draw_string(ThemeDB.fallback_font, f["p"], str(f["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 32, c)
+
+# Traffic Lights & Weather
+for rx: float in ROAD_X:
+for ry: float in ROAD_Y:
+var lp: Vector2 = Vector2(rx + 84.0, ry - 84.0)
+lights.draw_rect(Rect2(lp + Vector2(-4, -36), Vector2(8, 38)), Color("262b33"))
+lights.draw_rect(Rect2(lp + Vector2(-10, -64), Vector2(20, 42)), Color("11151b"))
+lights.draw_circle(lp + Vector2(0, -54), 4.0, Color("f04444") if traffic_state == 0 else Color("4a2020"))
+lights.draw_circle(lp + Vector2(0, -43), 4.0, Color("ffd34d") if traffic_state == 1 else Color("4a3f1a"))
+lights.draw_circle(lp + Vector2(0, -32), 4.0, Color("4ce08a") if traffic_state == 2 else Color("1d452e"))
+if weather == "Light Rain":
+for rp: Vector2 in rain_drops:
+lights.draw_line(rp, rp + Vector2(7, 16), Color(0.75, 0.88, 1.0, 0.55), 1.8)
