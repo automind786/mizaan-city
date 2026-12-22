@@ -34,13 +34,13 @@ jobs:
           unzip -q ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build/
           chmod +x android/build/gradlew
 
-      - name: Export PCK & Build APK via Gradle
+      - name: Export PCK & Build arm64 APK via Gradle
         run: |
           mkdir -p android/build/assets
           godot --headless --editor --quit
           godot --headless --export-pack "Web" android/build/assets/main.pck
           cd android/build
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon -Pselected_abis="arm64-v8a"
           cd ../..
           find android/build -name "*.apk" -exec cp {} build/android/mizaan-city.apk \;
           ls -lh build/android/mizaan-city.apk
