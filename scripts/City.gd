@@ -1,107 +1,197 @@
 extends Node2D
 
-const MAP := Vector2(2000, 1400)
-const BUILDINGS := [
-    ["LIBRARY", Rect2(100, 100, 340, 240), Color(0.75, 0.45, 0.25)],
-    ["MARKET", Rect2(540, 120, 300, 200), Color(0.85, 0.65, 0.2)],
-    ["GHAR", Rect2(120, 430, 260, 140), Color(0.55, 0.4, 0.7)],
-    ["SCHOOL", Rect2(100, 880, 380, 260), Color(0.25, 0.5, 0.8)],
-    ["WORKSHOP", Rect2(560, 900, 280, 220), Color(0.5, 0.5, 0.55)],
-    ["BANK", Rect2(1200, 880, 300, 240), Color(0.2, 0.6, 0.6)],
-    ["CLINIC", Rect2(1600, 920, 300, 260), Color(0.8, 0.4, 0.45)],
-]
-const MISSIONS := [
-    ["Park mein jao", Rect2(1180, 100, 720, 420)],
-    ["Library ke darwaze par jao", Rect2(100, 340, 340, 80)],
-    ["School ke darwaze par jao", Rect2(100, 800, 380, 80)],
-]
+const MAP_SIZE := Vector2(1440, 2560)
+const PLACES := {
+	"PARK": {"rect": Rect2(120, 520, 480, 420), "color": Color("3f9b4f"), "solid": false},
+	"WORKSHOP": {"rect": Rect2(880, 640, 400, 300), "color": Color("c9772f"), "solid": true},
+	"BANK": {"rect": Rect2(160, 1640, 400, 300), "color": Color("3b6fb6"), "solid": true},
+	"MARKET": {"rect": Rect2(880, 1640, 400, 300), "color": Color("a3489a"), "solid": true},
+}
 
-var energy := 100.0
+var energy := 100
 var coins := 0
 var xp := 0
-var mission := 0
-var marker: Polygon2D
+var mission := 0  # 0 = Park, 1 = Workshop, 2 = done
+
+var _buttons := {}
+var _stats: Label
+var _mission_label: Label
+var _toast: Label
+var _panel: PanelContainer
+var _toast_tween: Tween
 
 @onready var player: CharacterBody2D = $Player
 
 func _ready() -> void:
-    player.joystick = $HUD/Joystick
-    for x in range(40, 2000, 100):
-        if x < 880 or x > 1080:
-            _add_rect(Rect2(x, 696, 50, 8), Color.WHITE)
-    for y in range(40, 1400, 100):
-        if y < 580 or y > 780:
-            _add_rect(Rect2(996, y, 8, 50), Color.WHITE)
-    for b in BUILDINGS:
-        _add_solid(b[1], b[2], b[0])
-    for wall in [Rect2(-50, 0, 50, MAP.y), Rect2(MAP.x, 0, 50, MAP.y), Rect2(0, -50, MAP.x, 50), Rect2(0, MAP.y, MAP.x, 50)]:
-        _add_solid(wall, Color.BLACK, "")
-    for pos in [Vector2(1260, 180), Vector2(1420, 440), Vector2(1700, 200), Vector2(1820, 430)]:
-        _add_tree(pos)
-    marker = _add_rect(Rect2(0, 0, 1, 1), Color(1, 0.9, 0.1, 0.35))
-    _show_mission()
+	var window := get_window()
+	window.content_scale_size = Vector2i(720, 1280)
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
+	RenderingServer.set_default_clear_color(Color("7fb069"))
 
-func _process(delta: float) -> void:
-    var in_park: bool = MISSIONS[0][1].has_point(player.position)
-    if in_park:
-        energy += 10.0 * delta
-    elif player.velocity.length() > 10.0:
-        energy -= 2.0 * delta
-    energy = clampf(energy, 0.0, 100.0)
-    player.speed_factor = 1.0 if energy > 0.0 else 0.5
+	_build_world()
+	_build_hud()
+	player.setup_camera(MAP_SIZE)
+	get_viewport().size_changed.connect(_layout_hud)
+	_layout_hud()
+	_update_hud()
 
-    if mission < MISSIONS.size() and MISSIONS[mission][1].has_point(player.position):
-        coins += 50
-        xp += 20
-        mission += 1
-        _show_mission()
+func _rect(rect: Rect2, color: Color) -> void:
+	var poly := Polygon2D.new()
+	poly.polygon = PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
+		rect.end, Vector2(rect.position.x, rect.end.y)])
+	poly.color = color
+	add_child(poly)
 
-    $HUD/Energy.text = "Energy: %d" % roundi(energy)
-    $HUD/Stats.text = "Coins: %d   XP: %d" % [coins, xp]
+func _label(text: String, size: int) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	return label
 
-func _show_mission() -> void:
-    if mission >= MISSIONS.size():
-        marker.hide()
-        $HUD/Mission.text = "Shabaash! Saare missions poore."
-        return
-    var r: Rect2 = MISSIONS[mission][1]
-    marker.polygon = _corners(r)
-    $HUD/Mission.text = "Mission: " + MISSIONS[mission][0]
+func _build_world() -> void:
+	_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("7fb069"))
+	_rect(Rect2(660, 0, 120, MAP_SIZE.y), Color("6b6f76"))
+	_rect(Rect2(0, 1220, MAP_SIZE.x, 120), Color("6b6f76"))
 
-func _corners(r: Rect2) -> PackedVector2Array:
-    return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	for place_name: String in PLACES:
+		var info: Dictionary = PLACES[place_name]
+		var rect: Rect2 = info["rect"]
+		var color: Color = info["color"]
+		_rect(rect.grow(10), color.darkened(0.35))
+		_rect(rect, color)
 
-func _add_rect(r: Rect2, color: Color) -> Polygon2D:
-    var p := Polygon2D.new()
-    p.polygon = _corners(r)
-    p.color = color
-    add_child(p)
-    return p
+		var title := _label(place_name, 48)
+		title.position = rect.position + Vector2(0, rect.size.y / 2.0 - 34)
+		title.size = Vector2(rect.size.x, 68)
+		add_child(title)
 
-func _add_solid(r: Rect2, color: Color, title: String) -> void:
-    _add_rect(r, color)
-    var body := StaticBody2D.new()
-    body.position = r.get_center()
-    var col := CollisionShape2D.new()
-    var shape := RectangleShape2D.new()
-    shape.size = r.size
-    col.shape = shape
-    body.add_child(col)
-    add_child(body)
-    var label := Label.new()
-    label.text = title
-    label.position = r.position
-    label.size = r.size
-    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    label.add_theme_font_size_override("font_size", 32)
-    add_child(label)
+		if info["solid"]:
+			var body := StaticBody2D.new()
+			body.position = rect.get_center()
+			var shape := CollisionShape2D.new()
+			var box := RectangleShape2D.new()
+			box.size = rect.size
+			shape.shape = box
+			body.add_child(shape)
+			add_child(body)
 
-func _add_tree(pos: Vector2) -> void:
-    var points := PackedVector2Array()
-    for i in 10:
-        points.append(pos + Vector2.from_angle(TAU * i / 10.0) * 45.0)
-    var tree := Polygon2D.new()
-    tree.polygon = points
-    tree.color = Color(0.1, 0.4, 0.15)
-    add_child(tree)
+		var button := Button.new()
+		button.text = "INTERACT"
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size", 30)
+		button.size = Vector2(220, 80)
+		button.position = Vector2(rect.get_center().x - 110, rect.position.y - 95)
+		button.z_index = 10
+		button.visible = false
+		button.pressed.connect(_interact.bind(place_name))
+		add_child(button)
+		_buttons[place_name] = button
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 10
+	add_child(layer)
+
+	_panel = PanelContainer.new()
+	_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.1, 0.14, 0.85)
+	style.set_corner_radius_all(18)
+	style.set_content_margin_all(12)
+	_panel.add_theme_stylebox_override("panel", style)
+	layer.add_child(_panel)
+
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(column)
+	_stats = _label("", 28)
+	column.add_child(_stats)
+	_mission_label = _label("", 26)
+	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_mission_label.add_theme_color_override("font_color", Color("ffd866"))
+	column.add_child(_mission_label)
+
+	_toast = _label("", 30)
+	_toast.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_toast.offset_top = -260
+	_toast.offset_bottom = -100
+	_toast.offset_left = 30
+	_toast.offset_right = -30
+	_toast.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_toast.modulate.a = 0.0
+	layer.add_child(_toast)
+
+# Notch / status bar ke neeche HUD
+func _layout_hud() -> void:
+	var top := 12.0
+	if OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		var win_h := maxf(1.0, float(get_window().size.y))
+		top += safe.position.y * get_viewport_rect().size.y / win_h
+	_panel.offset_left = 12
+	_panel.offset_right = -12
+	_panel.offset_top = top
+
+func _update_hud() -> void:
+	_stats.text = "Energy %d   |   Coins %d   |   XP %d" % [energy, coins, xp]
+	var texts := ["Mission: Park mein jao", "Mission: Workshop mein seekho",
+		"Sab missions complete! Agla jald aayega."]
+	_mission_label.text = texts[mission]
+
+func _show_toast(text: String) -> void:
+	_toast.text = text
+	_toast.modulate.a = 1.0
+	if _toast_tween:
+		_toast_tween.kill()
+	_toast_tween = create_tween()
+	_toast_tween.tween_interval(2.2)
+	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
+
+func _complete_mission(reward_xp: int, reward_coins: int) -> void:
+	xp += reward_xp
+	coins += reward_coins
+	mission += 1
+	_show_toast("Mission complete!  +%d XP  +%d Coins" % [reward_xp, reward_coins])
+	_update_hud()
+
+func _physics_process(_delta: float) -> void:
+	for place_name: String in PLACES:
+		var rect: Rect2 = PLACES[place_name]["rect"]
+		_buttons[place_name].visible = rect.grow(80).has_point(player.position)
+
+	var park: Rect2 = PLACES["PARK"]["rect"]
+	if mission == 0 and park.has_point(player.position):
+		_complete_mission(20, 50)
+
+func _interact(place_name: String) -> void:
+	match place_name:
+		"PARK":
+			energy = mini(100, energy + 10)
+			_show_toast("Park mein aaram kiya. Energy badhi.")
+		"WORKSHOP":
+			if energy < 10:
+				_show_toast("Energy kam hai. Park mein aaram karo.")
+			else:
+				energy -= 10
+				if mission == 1:
+					_complete_mission(30, 20)
+				else:
+					xp += 5
+					_show_toast("Practice ki!  +5 XP")
+		"BANK":
+			_show_toast("Bank balance: %d Coins" % coins)
+		"MARKET":
+			if energy >= 100:
+				_show_toast("Energy already full hai.")
+			elif coins < 20:
+				_show_toast("Snack ke liye 20 Coins chahiye.")
+			else:
+				coins -= 20
+				energy = mini(100, energy + 25)
+				_show_toast("Snack khaya!  -20 Coins")
+	_update_hud()
