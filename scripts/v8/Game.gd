@@ -343,45 +343,45 @@ for rp: Vector2 in rain_drops:
 lights.draw_line(rp, rp + Vector2(7, 16), Color(0.75, 0.88, 1.0, 0.55), 1.8)
 
 func bank_move(amount: int) -> void:
- if amount > 0 and int(s["coins"]) >= amount:
-  s["coins"] = int(s["coins"]) - amount
-  s["bank"] = int(s.get("bank", 0)) + amount
- elif amount < 0 and int(s.get("bank", 0)) >= -amount:
-  s["bank"] = int(s.get("bank", 0)) + amount
-  s["coins"] = int(s["coins"]) - amount
- else:
-  return
- D.save(s)
- hud.refresh()
+	if amount > 0 and int(s["coins"]) >= amount:
+		s["coins"] = int(s["coins"]) - amount
+		s["bank"] = int(s.get("bank", 0)) + amount
+	elif amount < 0 and int(s.get("bank", 0)) >= -amount:
+		s["bank"] = int(s.get("bank", 0)) + amount
+		s["coins"] = int(s["coins"]) - amount
+	else:
+		return
+	D.save(s)
+	hud.refresh()
 
 func daily_skill_reward() -> void:
- var day_now: int = int(s.get("day", 1))
- if int(s.get("bonus_day", 0)) < day_now:
-  var reward: int = int(s.get("earned_today", 0)) / 20
-  if reward > 0:
-   s["coins"] = int(s["coins"]) + reward
-   pop("+%d Skill Bonus" % reward, Color.GOLD)
-  s["bonus_day"] = day_now
-  s["earned_today"] = 0
-  D.save(s)
+	var day_now: int = int(s.get("day", 1))
+	if int(s.get("bonus_day", 0)) < day_now:
+		var reward: int = int(s.get("earned_today", 0)) / 20
+		if reward > 0:
+			s["coins"] = int(s["coins"]) + reward
+			pop("+%d Skill Bonus" % reward, Color.GOLD)
+		s["bonus_day"] = day_now
+		s["earned_today"] = 0
+		D.save(s)
 
 func interact_place(index: int) -> void:
- if index < 0 or index >= D.NAMES.size(): return
- if index == 8:
-  s["day"] = int(s.get("day", 1)) + 1
-  s["energy"] = max_energy()
-  s["hunger"] = 100
-  daily_skill_reward()
- elif index == 9:
-  s["health"] = 100
-  s["mood"] = mini(100, int(s["mood"]) + 20)
- elif index == 10:
-  s["xp"] = int(s["xp"]) + 20
- elif index == 11:
-  s["fitness"] = int(s.get("fitness", 0)) + 1
-  s["xp"] = int(s["xp"]) + 25
-  s["coins"] = int(s["coins"]) + 15
- else:
-  do_mission()
- D.save(s)
- hud.refresh()
+	if index < 0 or index >= D.NAMES.size(): return
+	if index == 8:
+		s["day"] = int(s.get("day", 1)) + 1
+		s["energy"] = max_energy()
+		s["hunger"] = 100
+		daily_skill_reward()
+	elif index == 9:
+		s["health"] = 100
+		s["mood"] = mini(100, int(s["mood"]) + 20)
+	elif index == 10:
+		s["xp"] = int(s["xp"]) + 20
+	elif index == 11:
+		s["fitness"] = int(s.get("fitness", 0)) + 1
+		s["xp"] = int(s["xp"]) + 25
+		s["coins"] = int(s["coins"]) + 15
+	else:
+		do_mission()
+	D.save(s)
+	hud.refresh()
