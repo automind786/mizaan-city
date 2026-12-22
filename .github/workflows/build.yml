@@ -1,14 +1,53 @@
-name: Build Mizaan City APK (Direct Gradle)
+name: Build Mizaan City (Web Live + arm64 APK)
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
+  # 1. Instant Browser Testing (No Download Needed!)
+  deploy-web:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Godot 4.3 & Export Templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable build/web
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip -q Godot_v4.3-stable_linux.x86_64.zip
+          mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+
+      - name: Export Web Build
+        run: |
+          godot --headless --editor --quit
+          godot --headless --export-release "Web" build/web/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # 2. Small arm64-only APK (Only download when needed)
   export-android:
     runs-on: ubuntu-latest
     steps:
@@ -34,13 +73,15 @@ jobs:
           unzip -q ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build/
           chmod +x android/build/gradlew
 
-      - name: Export PCK & Build arm64 APK via Gradle
+      - name: Force arm64-v8a only & Build APK
         run: |
           mkdir -p android/build/assets
+          # Strip unused x86, x86_64, armeabi-v7a libraries
+          sed -i 's/defaultConfig {/defaultConfig {\n        ndk { abiFilters "arm64-v8a" }/' android/build/build.gradle
           godot --headless --editor --quit
           godot --headless --export-pack "Web" android/build/assets/main.pck
           cd android/build
-          ./gradlew assembleDebug --no-daemon -Pselected_abis="arm64-v8a"
+          ./gradlew assembleDebug --no-daemon
           cd ../..
           find android/build -name "*.apk" -exec cp {} build/android/mizaan-city.apk \;
           ls -lh build/android/mizaan-city.apk
