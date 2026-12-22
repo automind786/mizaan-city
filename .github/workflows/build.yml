@@ -33,6 +33,7 @@ jobs:
           mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
           unzip -q ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build/
           chmod +x android/build/gradlew
+          echo "4.3.stable" > android/build/.build_version
 
       - name: Setup Keystore & Godot Editor Settings
         run: |
