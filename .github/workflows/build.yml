@@ -1,4 +1,4 @@
-name: Build Mizaan City APK
+name: Build Mizaan City APK (Direct Gradle)
 
 on:
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
 
       - name: Setup Godot 4.3 & Export Templates
         run: |
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot build/android android/build
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable build/android android/build
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
@@ -33,21 +33,17 @@ jobs:
           mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
           unzip -q ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build/
           chmod +x android/build/gradlew
-          echo "4.3.stable" > android/build/.build_version
 
-      - name: Setup Keystore & Godot Editor Settings
+      - name: Export PCK & Build APK via Gradle
         run: |
-          keytool -genkeypair -v \
-            -keystore "${HOME}/debug.keystore" \
-            -storepass android -alias androiddebugkey \
-            -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "${HOME}/.config/godot/editor_settings-4.3.tres"
-
-      - name: Import & Export Android APK (Gradle)
-        run: |
+          mkdir -p android/build/assets
           godot --headless --editor --quit
-          godot --headless --export-debug "Android" build/android/mizaan-city.apk
+          godot --headless --export-pack "Web" android/build/assets/main.pck
+          cd android/build
+          ./gradlew assembleDebug --no-daemon
+          cd ../..
+          find android/build -name "*.apk" -exec cp {} build/android/mizaan-city.apk \;
+          ls -lh build/android/mizaan-city.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
