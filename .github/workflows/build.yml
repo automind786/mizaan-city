@@ -1,21 +1,29 @@
-name: Build Mizaan City Web Test
+name: Build Mizaan City APK
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
 
 jobs:
-  export-web:
+  export-android:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
       - name: Setup Godot 4.3 & Export Templates
         run: |
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable build/web
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot build/android android/build
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
@@ -23,14 +31,25 @@ jobs:
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
           mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          unzip -q ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build/
+          chmod +x android/build/gradlew
 
-      - name: Export Web Build
+      - name: Setup Keystore & Godot Editor Settings
+        run: |
+          keytool -genkeypair -v \
+            -keystore "${HOME}/debug.keystore" \
+            -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\nexport/android/debug_keystore = "%s/debug.keystore"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$JAVA_HOME" "$ANDROID_HOME" "$HOME" > "${HOME}/.config/godot/editor_settings-4.3.tres"
+
+      - name: Import & Export Android APK (Gradle)
         run: |
           godot --headless --editor --quit
-          godot --headless --export-release "Web" build/web/index.html
+          godot --headless --export-debug "Android" build/android/mizaan-city.apk
 
-      - name: Upload Web Artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mizaan-city-web
-          path: build/web/
+          name: mizaan-city-apk
+          path: build/android/mizaan-city.apk
