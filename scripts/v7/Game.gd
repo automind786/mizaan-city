@@ -467,10 +467,6 @@ func _draw() -> void:
 		var inv: Transform2D=get_viewport().get_canvas_transform().affine_inverse()
 		var origin_world: Vector2=inv*joy_origin
 		var current_world: Vector2=inv*joy_current
-		draw_set_transform_matrix(get_viewport().get_canvas_transform())
-		draw_circle(joy_origin,54,Color(1,1,1,0.18))
-		draw_circle(joy_origin+(joy_current-joy_origin).limit_length(92.0),24,Color(1,1,1,0.55))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw_tree(p: Vector2, index: int) -> void:
 	draw_set_transform(p,0,Vector2(1,0.48))
