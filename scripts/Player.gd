@@ -2,6 +2,11 @@ extends CharacterBody2D
 
 const SPEED := 330.0
 const STICK_RADIUS := 90.0
+const PX_PER_METER := 10.0
+const GOLD := Color("ffcc33")
+
+var _nav: Node2D
+var _target := Rect2()
 
 var camera: Camera2D
 var _map := Vector2(1440, 2560)
@@ -20,6 +25,11 @@ func _ready() -> void:
 	_add_circle(24.0, Color.WHITE, Vector2.ZERO)
 	_add_circle(19.0, Color("e8593c"), Vector2.ZERO)
 	_add_circle(8.0, Color("ffd9b3"), Vector2(0, -6))
+
+	_nav = Node2D.new()
+	_nav.z_index = 20
+	_nav.draw.connect(_draw_nav)
+	add_child(_nav)
 
 	camera = Camera2D.new()
 	camera.position_smoothing_enabled = true
@@ -45,6 +55,46 @@ func _add_circle(radius: float, color: Color, offset: Vector2) -> void:
 	poly.polygon = points
 	poly.color = color
 	add_child(poly)
+
+# Khali Rect2() = koi target nahi
+func set_target(rect: Rect2) -> void:
+	_target = rect
+
+func _process(_delta: float) -> void:
+	_nav.queue_redraw()
+
+func _draw_nav() -> void:
+	if not _target.has_area():
+		return
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 180.0)
+	var view_size := get_viewport_rect().size / camera.zoom
+	var view := Rect2(camera.get_screen_center_position() - view_size / 2.0, view_size)
+	view = view.grow_individual(0, -170, 0, 0)  # HUD wala hissa chhodo
+
+	if view.has_point(_target.get_center()):
+		# Target dikh raha hai: building highlight + upar marker
+		var local := Rect2(_target.position - global_position, _target.size)
+		_nav.draw_rect(local.grow(14), Color(GOLD, 0.4 + 0.6 * pulse), false, 8.0)
+		var tip := Vector2(local.get_center().x, local.position.y - 108 - 14 * pulse)
+		_nav.draw_colored_polygon(PackedVector2Array([
+			tip, tip + Vector2(-24, -36), tip + Vector2(24, -36)]), GOLD)
+		return
+
+	var dir := global_position.direction_to(_target.get_center())
+	var side := dir.orthogonal()
+	var base := dir * (84.0 + 8.0 * pulse)
+	var points := PackedVector2Array([
+		base + dir * 34.0, base + side * 22.0, base + dir * 9.0, base - side * 22.0])
+	_nav.draw_colored_polygon(points, GOLD)
+	points.append(points[0])
+	_nav.draw_polyline(points, Color("5c4300"), 3.0, true)
+
+	var nearest := global_position.clamp(_target.position, _target.end)
+	var text := "%dm" % roundi(global_position.distance_to(nearest) / PX_PER_METER)
+	var font := ThemeDB.fallback_font
+	var at := dir * 150.0 + Vector2(-60, 10)
+	_nav.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120, 28, 8, Color.BLACK)
+	_nav.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120, 28, GOLD)
 
 func setup_camera(map_size: Vector2) -> void:
 	_map = map_size

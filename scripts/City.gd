@@ -2,6 +2,8 @@ extends Node2D
 
 const SaveManager := preload("res://scripts/SaveManager.gd")
 const Missions := preload("res://scripts/Missions.gd")
+const XP_PER_LEVEL := 100
+const RANKS := ["Beginner", "Learner", "Builder", "Expert", "Master"]
 const MAP_SIZE := Vector2(1440, 2560)
 const PLACES := {
 	"PARK": {"rect": Rect2(120, 520, 480, 420), "color": Color("3f9b4f"), "solid": false},
@@ -15,6 +17,8 @@ var coins := 0
 var xp := 0
 var mission := 0  # Missions.LIST ka index
 var _inside := {}
+var _level := 1
+var _badge: Label
 var _reset_button: Button
 var _reset_armed := false
 var _reset_try := 0
@@ -38,6 +42,7 @@ func _ready() -> void:
 
 	_spawn = player.position
 	_load()
+	_level = _level_for(xp)  # load par level-up toast nahi
 	for m: Dictionary in Missions.LIST:
 		if not PLACES.has(m["target_place"]):
 			push_warning("Galat target_place: %s" % m["id"])
@@ -124,13 +129,17 @@ func _build_hud() -> void:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(row)
-	_stats = _label("", 28)
+	_badge = _label("", 22)
+	_badge.custom_minimum_size.x = 100
+	_badge.add_theme_color_override("font_color", Color("ffcc33"))
+	row.add_child(_badge)
+	_stats = _label("", 24)
 	_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_stats)
 	_reset_button = Button.new()
 	_reset_button.text = "Reset"
 	_reset_button.focus_mode = Control.FOCUS_NONE
-	_reset_button.custom_minimum_size = Vector2(150, 60)
+	_reset_button.custom_minimum_size = Vector2(120, 60)
 	_reset_button.add_theme_font_size_override("font_size", 24)
 	_reset_button.pressed.connect(_on_reset_pressed)
 	row.add_child(_reset_button)
@@ -160,7 +169,15 @@ func _layout_hud() -> void:
 	_panel.offset_right = -12
 	_panel.offset_top = top
 
+func _level_for(points: int) -> int:
+	return floori(points / float(XP_PER_LEVEL)) + 1
+
+func _rank_name(level: int) -> String:
+	return RANKS[mini(level, RANKS.size()) - 1]
+
 func _update_hud() -> void:
+	var level := _level_for(xp)
+	_badge.text = "Lv. %d\n%s" % [level, _rank_name(level)]
 	_stats.text = "Energy %d   |   Coins %d   |   XP %d" % [energy, coins, xp]
 	if mission < Missions.LIST.size():
 		_mission_label.text = "Mission: %s" % Missions.LIST[mission]["title"]
@@ -168,6 +185,12 @@ func _update_hud() -> void:
 		_mission_label.text = "Sab missions complete! Agla jald aayega."
 
 func _show_toast(text: String) -> void:
+	var level := _level_for(xp)
+	if level > _level:
+		text += "\nLevel Up! Ab aap Lv. %d ho! (%s)" % [level, _rank_name(level)]
+		_badge.modulate = Color(2, 2, 2)
+		create_tween().tween_property(_badge, "modulate", Color.WHITE, 1.2)
+	_level = level
 	_toast.text = text
 	_toast.modulate.a = 1.0
 	if _toast_tween:
@@ -203,6 +226,7 @@ func _on_reset_pressed() -> void:
 	coins = data["coins"]
 	xp = data["xp"]
 	mission = data["mission"]
+	_level = 1
 	player.position = _spawn
 	player.camera.reset_smoothing()
 	_save()
@@ -230,6 +254,13 @@ func _complete_mission() -> void:
 	_show_toast("%s: complete!  +%d XP  +%d Coins" % [m["title"], m["reward_xp"], m["reward_coins"]])
 
 func _physics_process(_delta: float) -> void:
+	var target := Rect2()
+	if mission < Missions.LIST.size():
+		var place: String = Missions.LIST[mission]["target_place"]
+		if PLACES.has(place):
+			target = PLACES[place]["rect"]
+	player.set_target(target)
+
 	for place_name: String in PLACES:
 		var info: Dictionary = PLACES[place_name]
 		var rect: Rect2 = info["rect"]
