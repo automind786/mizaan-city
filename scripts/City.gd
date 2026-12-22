@@ -1,5 +1,7 @@
 extends Node2D
 
+const SaveManager := preload("res://scripts/SaveManager.gd")
+const Missions := preload("res://scripts/Missions.gd")
 const MAP_SIZE := Vector2(1440, 2560)
 const PLACES := {
 	"PARK": {"rect": Rect2(120, 520, 480, 420), "color": Color("3f9b4f"), "solid": false},
@@ -11,7 +13,12 @@ const PLACES := {
 var energy := 100
 var coins := 0
 var xp := 0
-var mission := 0  # 0 = Park, 1 = Workshop, 2 = done
+var mission := 0  # Missions.LIST ka index
+var _inside := {}
+var _reset_button: Button
+var _reset_armed := false
+var _reset_try := 0
+var _spawn := Vector2.ZERO
 
 var _buttons := {}
 var _stats: Label
@@ -29,6 +36,11 @@ func _ready() -> void:
 	window.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	RenderingServer.set_default_clear_color(Color("7fb069"))
 
+	_spawn = player.position
+	_load()
+	for m: Dictionary in Missions.LIST:
+		if not PLACES.has(m["target_place"]):
+			push_warning("Galat target_place: %s" % m["id"])
 	_build_world()
 	_build_hud()
 	player.setup_camera(MAP_SIZE)
@@ -109,8 +121,19 @@ func _build_hud() -> void:
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(column)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(row)
 	_stats = _label("", 28)
-	column.add_child(_stats)
+	_stats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_stats)
+	_reset_button = Button.new()
+	_reset_button.text = "Reset"
+	_reset_button.focus_mode = Control.FOCUS_NONE
+	_reset_button.custom_minimum_size = Vector2(150, 60)
+	_reset_button.add_theme_font_size_override("font_size", 24)
+	_reset_button.pressed.connect(_on_reset_pressed)
+	row.add_child(_reset_button)
 	_mission_label = _label("", 26)
 	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_mission_label.add_theme_color_override("font_color", Color("ffd866"))
@@ -139,9 +162,10 @@ func _layout_hud() -> void:
 
 func _update_hud() -> void:
 	_stats.text = "Energy %d   |   Coins %d   |   XP %d" % [energy, coins, xp]
-	var texts := ["Mission: Park mein jao", "Mission: Workshop mein seekho",
-		"Sab missions complete! Agla jald aayega."]
-	_mission_label.text = texts[mission]
+	if mission < Missions.LIST.size():
+		_mission_label.text = "Mission: %s" % Missions.LIST[mission]["title"]
+	else:
+		_mission_label.text = "Sab missions complete! Agla jald aayega."
 
 func _show_toast(text: String) -> void:
 	_toast.text = text
@@ -152,23 +176,83 @@ func _show_toast(text: String) -> void:
 	_toast_tween.tween_interval(2.2)
 	_toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
-func _complete_mission(reward_xp: int, reward_coins: int) -> void:
-	xp += reward_xp
-	coins += reward_coins
-	mission += 1
-	_show_toast("Mission complete!  +%d XP  +%d Coins" % [reward_xp, reward_coins])
+func _load() -> void:
+	var data := SaveManager.load_game()
+	energy = mini(100, data["energy"])
+	coins = data["coins"]
+	xp = data["xp"]
+	mission = mini(data["mission"], Missions.LIST.size())
+
+func _save() -> void:
+	SaveManager.save_game({"energy": energy, "coins": coins, "xp": xp, "mission": mission})
+
+# Pehla tap = confirm maango, 3 second ke andar doosra tap = reset
+func _on_reset_pressed() -> void:
+	_reset_try += 1
+	if not _reset_armed:
+		_reset_armed = true
+		_reset_button.text = "Pakka?"
+		var this_try := _reset_try
+		await get_tree().create_timer(3.0).timeout
+		if this_try == _reset_try:
+			_disarm_reset()
+		return
+	_disarm_reset()
+	var data := SaveManager.DEFAULTS
+	energy = data["energy"]
+	coins = data["coins"]
+	xp = data["xp"]
+	mission = data["mission"]
+	player.position = _spawn
+	player.camera.reset_smoothing()
+	_save()
 	_update_hud()
+	_show_toast("Progress reset ho gaya.")
+
+func _disarm_reset() -> void:
+	_reset_armed = false
+	_reset_button.text = "Reset"
+
+# Current mission agar is jagah ka hai to use lautao, warna khali
+func _mission_at(place_name: String) -> Dictionary:
+	if mission < Missions.LIST.size() and Missions.LIST[mission]["target_place"] == place_name:
+		return Missions.LIST[mission]
+	return {}
+
+func _complete_mission() -> void:
+	var m: Dictionary = Missions.LIST[mission]
+	energy -= int(m["energy_cost"])
+	xp += int(m["reward_xp"])
+	coins += int(m["reward_coins"])
+	mission += 1
+	_save()
+	_update_hud()
+	_show_toast("%s: complete!  +%d XP  +%d Coins" % [m["title"], m["reward_xp"], m["reward_coins"]])
 
 func _physics_process(_delta: float) -> void:
 	for place_name: String in PLACES:
-		var rect: Rect2 = PLACES[place_name]["rect"]
+		var info: Dictionary = PLACES[place_name]
+		var rect: Rect2 = info["rect"]
 		_buttons[place_name].visible = rect.grow(80).has_point(player.position)
 
-	var park: Rect2 = PLACES["PARK"]["rect"]
-	if mission == 0 and park.has_point(player.position):
-		_complete_mission(20, 50)
+		var zone := rect.grow(80) if info["solid"] else rect
+		var inside := zone.has_point(player.position)
+		var entered: bool = inside and not _inside.get(place_name, false)
+		_inside[place_name] = inside
+		if entered:
+			var m := _mission_at(place_name)
+			if not m.is_empty() and int(m["energy_cost"]) == 0:
+				_complete_mission()
 
 func _interact(place_name: String) -> void:
+	var m := _mission_at(place_name)
+	if not m.is_empty():
+		if energy >= int(m["energy_cost"]):
+			_complete_mission()
+			return
+		if place_name != "PARK":  # Park mein aaram karne do
+			_show_toast("Energy kam hai. Park mein aaram karo.")
+			return
 	match place_name:
 		"PARK":
 			energy = mini(100, energy + 10)
@@ -178,11 +262,8 @@ func _interact(place_name: String) -> void:
 				_show_toast("Energy kam hai. Park mein aaram karo.")
 			else:
 				energy -= 10
-				if mission == 1:
-					_complete_mission(30, 20)
-				else:
-					xp += 5
-					_show_toast("Practice ki!  +5 XP")
+				xp += 5
+				_show_toast("Practice ki!  +5 XP")
 		"BANK":
 			_show_toast("Bank balance: %d Coins" % coins)
 		"MARKET":
@@ -195,3 +276,4 @@ func _interact(place_name: String) -> void:
 				energy = mini(100, energy + 25)
 				_show_toast("Snack khaya!  -20 Coins")
 	_update_hud()
+	_save()
