@@ -47,6 +47,7 @@ func _ready() -> void:
 		if not PLACES.has(m["target_place"]):
 			push_warning("Galat target_place: %s" % m["id"])
 	_build_world()
+	_build_decorations()
 	_build_hud()
 	player.setup_camera(MAP_SIZE)
 	get_viewport().size_changed.connect(_layout_hud)
@@ -308,3 +309,65 @@ func _interact(place_name: String) -> void:
 				_show_toast("Snack khaya!  -20 Coins")
 	_update_hud()
 	_save()
+
+
+func _draw_circle_poly(center: Vector2, radius: float, color: Color) -> void:
+var pts := PackedVector2Array()
+for i in 16:
+pts.append(center + Vector2.from_angle(TAU * i / 16.0) * radius)
+var poly := Polygon2D.new()
+poly.polygon = pts
+poly.color = color
+add_child(poly)
+
+func _build_decorations() -> void:
+# 1. Road lane markings (dashed white lines)
+for y in range(40, int(MAP_SIZE.y), 90):
+if y > 1190 and y < 1370:
+continue
+_rect(Rect2(716, y, 8, 46), Color(1, 1, 1, 0.78))
+for x in range(40, int(MAP_SIZE.x), 90):
+if x > 630 and x < 810:
+continue
+_rect(Rect2(x, 1276, 46, 8), Color(1, 1, 1, 0.78))
+
+# 2. Crosswalks around the center intersection
+for i in 4:
+_rect(Rect2(674 + i * 26, 1185, 16, 30), Color(1, 1, 1, 0.85))
+_rect(Rect2(674 + i * 26, 1345, 16, 30), Color(1, 1, 1, 0.85))
+_rect(Rect2(625, 1234 + i * 26, 30, 16), Color(1, 1, 1, 0.85))
+_rect(Rect2(785, 1234 + i * 26, 30, 16), Color(1, 1, 1, 0.85))
+
+# 3. Park fountain & trees
+_draw_circle_poly(Vector2(360, 730), 62, Color("b8c2cc"))
+_draw_circle_poly(Vector2(360, 730), 48, Color("4ea8de"))
+_draw_circle_poly(Vector2(360, 730), 16, Color("a9def9"))
+for tpos in [Vector2(180, 590), Vector2(540, 590), Vector2(180, 870), Vector2(540, 870)]:
+_rect(Rect2(tpos + Vector2(-7, 6), Vector2(14, 24)), Color("6d4c41"))
+_draw_circle_poly(tpos, 32, Color("2e7d32"))
+_draw_circle_poly(tpos + Vector2(-6, -6), 20, Color("43a047"))
+
+# 4. Building roofs, doors, and windows
+for pname in ["WORKSHOP", "BANK", "MARKET"]:
+var r: Rect2 = PLACES[pname]["rect"]
+# Roof inner trim
+_rect(Rect2(r.position + Vector2(18, 18), Vector2(r.size.x - 36, 14)), Color(1, 1, 1, 0.22))
+# Door
+var door_x := r.get_center().x - 24
+_rect(Rect2(door_x, r.end.y - 54, 48, 54), Color("3e2723"))
+# Windows
+for wx in [r.position.x + 42, r.end.x - 102]:
+_rect(Rect2(wx, r.position.y + 48, 60, 44), Color("bbdefb"))
+_rect(Rect2(wx + 28, r.position.y + 48, 4, 44), Color("546e7a"))
+
+# 5. Decorative bushes / trees along map edges
+var edge_trees := [
+Vector2(60, 260), Vector2(220, 180), Vector2(500, 210),
+Vector2(960, 200), Vector2(1240, 240), Vector2(1370, 480),
+Vector2(60, 1080), Vector2(1370, 1040),
+Vector2(70, 1500), Vector2(1360, 1480),
+Vector2(180, 2180), Vector2(460, 2280), Vector2(980, 2220), Vector2(1280, 2140),
+]
+for p in edge_trees:
+_draw_circle_poly(p, 26, Color("388e3c"))
+_draw_circle_poly(p + Vector2(-5, -5), 16, Color("66bb6a"))
