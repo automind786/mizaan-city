@@ -55,15 +55,19 @@ _update_hud()
 
 func _rect(rect: Rect2, color: Color) -> void:
 var poly := Polygon2D.new()
-poly.polygon = PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
-rect.end, Vector2(rect.position.x, rect.end.y)])
+poly.polygon = PackedVector2Array([
+rect.position,
+Vector2(rect.end.x, rect.position.y),
+rect.end,
+Vector2(rect.position.x, rect.end.y)
+])
 poly.color = color
 add_child(poly)
 
 func _circle(center: Vector2, radius: float, color: Color) -> void:
 var pts := PackedVector2Array()
 for i in 18:
-pts.append(center + Vector2.from_angle(TAU * i / 18.0) * radius)
+pts.append(center + Vector2.from_angle(TAU * float(i) / 18.0) * radius)
 var poly := Polygon2D.new()
 poly.polygon = pts
 poly.color = color
@@ -132,7 +136,6 @@ add_child(button)
 _buttons[place_name] = button
 
 func _build_decorations() -> void:
-# Road dashed lane markings
 for y in range(40, int(MAP_SIZE.y), 90):
 if y > 1190 and y < 1370:
 continue
@@ -142,40 +145,41 @@ if x > 630 and x < 810:
 continue
 _rect(Rect2(x, 1276, 46, 8), Color(1, 1, 1, 0.8))
 
-# Crosswalks
 for i in 4:
 _rect(Rect2(674 + i * 26, 1185, 16, 30), Color(1, 1, 1, 0.88))
 _rect(Rect2(674 + i * 26, 1345, 16, 30), Color(1, 1, 1, 0.88))
 _rect(Rect2(625, 1234 + i * 26, 30, 16), Color(1, 1, 1, 0.88))
 _rect(Rect2(785, 1234 + i * 26, 30, 16), Color(1, 1, 1, 0.88))
 
-# Park fountain & trees
 _circle(Vector2(360, 730), 62, Color("b8c2cc"))
 _circle(Vector2(360, 730), 48, Color("4ea8de"))
 _circle(Vector2(360, 730), 18, Color("a9def9"))
-for tpos in [Vector2(180, 590), Vector2(540, 590), Vector2(180, 870), Vector2(540, 870)]:
+var park_trees: Array[Vector2] = [
+Vector2(180, 590), Vector2(540, 590), Vector2(180, 870), Vector2(540, 870)
+]
+for tpos: Vector2 in park_trees:
 _rect(Rect2(tpos + Vector2(-7, 6), Vector2(14, 24)), Color("6d4c41"))
 _circle(tpos, 32, Color("2e7d32"))
 _circle(tpos + Vector2(-6, -6), 20, Color("43a047"))
 
-# Building roofs, doors, windows
-for pname in ["WORKSHOP", "BANK", "MARKET"]:
+var bnames: Array[String] = ["WORKSHOP", "BANK", "MARKET"]
+for pname: String in bnames:
 var r: Rect2 = PLACES[pname]["rect"]
 _rect(Rect2(r.position + Vector2(18, 18), Vector2(r.size.x - 36, 14)), Color(1, 1, 1, 0.22))
 _rect(Rect2(r.get_center().x - 24, r.end.y - 54, 48, 54), Color("3e2723"))
-for wx in [r.position.x + 42, r.end.x - 102]:
+var wxs: Array[float] = [r.position.x + 42.0, r.end.x - 102.0]
+for wx: float in wxs:
 _rect(Rect2(wx, r.position.y + 48, 60, 44), Color("bbdefb"))
 _rect(Rect2(wx + 28, r.position.y + 48, 4, 44), Color("546e7a"))
 
-# Decorative trees along map borders
-var edge_trees := [
+var edge_trees: Array[Vector2] = [
 Vector2(60, 260), Vector2(220, 180), Vector2(500, 210),
 Vector2(960, 200), Vector2(1240, 240), Vector2(1370, 480),
 Vector2(60, 1080), Vector2(1370, 1040),
 Vector2(70, 1500), Vector2(1360, 1480),
 Vector2(180, 2180), Vector2(460, 2280), Vector2(980, 2220), Vector2(1280, 2140),
 ]
-for p in edge_trees:
+for p: Vector2 in edge_trees:
 _circle(p, 26, Color("388e3c"))
 _circle(p + Vector2(-5, -5), 16, Color("66bb6a"))
 
@@ -220,7 +224,6 @@ _reset_button.add_theme_font_size_override("font_size", 22)
 _reset_button.pressed.connect(_on_reset_pressed)
 row.add_child(_reset_button)
 
-# XP Progress Bar
 _xp_bar = ProgressBar.new()
 _xp_bar.custom_minimum_size = Vector2(0, 12)
 _xp_bar.max_value = XP_PER_LEVEL
@@ -240,7 +243,6 @@ _mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 _mission_label.add_theme_color_override("font_color", Color("ffd866"))
 column.add_child(_mission_label)
 
-# Live Mini-Map (top right below HUD)
 _minimap = Control.new()
 _minimap.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 _minimap.offset_left = -126
@@ -269,25 +271,21 @@ _minimap.draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, 0.4), false, 2.0)
 var sx := s.x / MAP_SIZE.x
 var sy := s.y / MAP_SIZE.y
 
-# Roads on minimap
-_minimap.draw_rect(Rect2(660 * sx, 0, 120 * sx, s.y), Color(0.45, 0.48, 0.52, 0.8))
-_minimap.draw_rect(Rect2(0, 1220 * sy, s.x, 120 * sy), Color(0.45, 0.48, 0.52, 0.8))
+_minimap.draw_rect(Rect2(660.0 * sx, 0.0, 120.0 * sx, s.y), Color(0.45, 0.48, 0.52, 0.8))
+_minimap.draw_rect(Rect2(0.0, 1220.0 * sy, s.x, 120.0 * sy), Color(0.45, 0.48, 0.52, 0.8))
 
-# Buildings
 for pname: String in PLACES:
 var r: Rect2 = PLACES[pname]["rect"]
 var mr := Rect2(r.position.x * sx, r.position.y * sy, r.size.x * sx, r.size.y * sy)
 _minimap.draw_rect(mr, PLACES[pname]["color"], true)
 
-# Target mission pulse dot
 if mission < Missions.LIST.size():
 var tp: String = Missions.LIST[mission]["target_place"]
 if PLACES.has(tp):
 var c: Vector2 = PLACES[tp]["rect"].get_center()
-var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 160.0)
+var pulse := 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 160.0)
 _minimap.draw_circle(Vector2(c.x * sx, c.y * sy), 6.0 + 3.0 * pulse, Color("ffcc33"))
 
-# Player dot
 _minimap.draw_circle(Vector2(player.position.x * sx, player.position.y * sy), 5.0, Color.WHITE)
 _minimap.draw_circle(Vector2(player.position.x * sx, player.position.y * sy), 3.5, Color("e8593c"))
 
@@ -296,13 +294,13 @@ var top := 12.0
 if OS.has_feature("mobile"):
 var safe := DisplayServer.get_display_safe_area()
 var win_h := maxf(1.0, float(get_window().size.y))
-top += safe.position.y * get_viewport_rect().size.y / win_h
+top += float(safe.position.y) * get_viewport_rect().size.y / win_h
 _panel.offset_left = 12
 _panel.offset_right = -12
 _panel.offset_top = top
 
 func _level_for(points: int) -> int:
-return floori(points / float(XP_PER_LEVEL)) + 1
+return floori(float(points) / float(XP_PER_LEVEL)) + 1
 
 func _rank_name(level: int) -> String:
 return RANKS[mini(level, RANKS.size()) - 1]
@@ -311,7 +309,7 @@ func _update_hud() -> void:
 var level := _level_for(xp)
 _badge.text = "Lv. %d\n%s" % [level, _rank_name(level)]
 _stats.text = "Energy %d  |  Coins %d  |  XP %d" % [energy, coins, xp]
-_xp_bar.value = xp % XP_PER_LEVEL
+_xp_bar.value = float(xp % XP_PER_LEVEL)
 if mission < Missions.LIST.size():
 _mission_label.text = "Mission (%d/%d): %s" % [mission + 1, Missions.LIST.size(), Missions.LIST[mission]["title"]]
 else:
@@ -335,10 +333,10 @@ _toast_tween.tween_property(_toast, "modulate:a", 0.0, 0.5)
 
 func _load() -> void:
 var data := SaveManager.load_game()
-energy = mini(100, data["energy"])
-coins = data["coins"]
-xp = data["xp"]
-mission = mini(data["mission"], Missions.LIST.size())
+energy = mini(100, int(data["energy"]))
+coins = int(data["coins"])
+xp = int(data["xp"])
+mission = mini(int(data["mission"]), Missions.LIST.size())
 
 func _save() -> void:
 SaveManager.save_game({"energy": energy, "coins": coins, "xp": xp, "mission": mission})
@@ -355,10 +353,10 @@ _disarm_reset()
 return
 _disarm_reset()
 var data := SaveManager.DEFAULTS
-energy = data["energy"]
-coins = data["coins"]
-xp = data["xp"]
-mission = data["mission"]
+energy = int(data["energy"])
+coins = int(data["coins"])
+xp = int(data["xp"])
+mission = int(data["mission"])
 _level = 1
 player.position = _spawn
 player.camera.reset_smoothing()
