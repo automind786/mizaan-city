@@ -18,3 +18,10 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[autoload]
+
+MzBank="*res://scripts/plugins/EconomyBank.gd"
+MzHUD="*res://scripts/plugins/RealLifeHUD.gd"
+MzGoals="*res://scripts/plugins/DailyGoals.gd"
+MzCity="*res://scripts/plugins/CityProps.gd"
