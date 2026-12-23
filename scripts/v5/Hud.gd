@@ -103,11 +103,7 @@ func mini_of(a: int, b: int) -> int:
 
 func refresh() -> void:
 	var s: Dictionary = game.s
-	var hr: int = int(game.game_minute / 60) % 24
-	var ampm: String = "AM" if hr < 12 else "PM"
-	var h12: int = hr % 12
-	if h12 == 0: h12 = 12
-	top.text = "Lv.%d  Coins %d  Energy %d/%d  |  Day %d %02d:%02d %s  (%s)" % [game.level(), s["coins"], s["energy"], game.max_energy(), game.game_day, h12, game.game_minute % 60, ampm, game.weather]
+	top.text = "Lv.%d   Coins %d   Energy %d/%d" % [game.level(), s["coins"], s["energy"], game.max_energy()]
 	bar.value = int(s["xp"]) % 100
 	var goal: int = game.target()
 	var row: Array = D.MISSIONS[int(s["mission"]) % D.MISSIONS.size()]
