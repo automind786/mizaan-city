@@ -93,7 +93,7 @@ func _draw_fx() -> void:
 			var p: Vector2 = Vector2(fposmod(i * 137.0 + t * 260.0, sz.x + 80.0) - 80.0, fposmod(i * 211.0, sz.y))
 			fx.draw_line(p, p + Vector2(50, 4), Color(1, 1, 1, 0.25), 2.0)
 	else:
-		fx.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.2, 0.3, 0.45, 0.18))
+		fx.draw_rect(Rect2(Vector2.ZERO, sz), Color(0.2, 0.3, 0.45, 0.08))
 		for i: int in 90:
 			var p: Vector2 = Vector2(fposmod(i * 97.0 - t * 90.0, sz.x), fposmod(i * 173.0 + t * 700.0, sz.y))
 			fx.draw_line(p, p + Vector2(-3, 20), Color(0.75, 0.85, 1.0, 0.55), 2.0)
