@@ -1,6 +1,6 @@
 extends "res://scripts/plugins/PluginBase.gd"
 
-const TOP_Y: float = 120.0
+const TOP_Y: float = 235.0
 const WEATHERS: Array[String] = ["Sunny", "Breezy", "Light Rain"]
 const DAYS: Array[String] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 var s: Dictionary = {"hunger": 90.0, "mood": 80.0}
@@ -24,22 +24,26 @@ func _ready() -> void:
 	fx.draw.connect(_draw_fx)
 	var panel: PanelContainer = PanelContainer.new()
 	panel.position = Vector2(12, TOP_Y)
-	panel.custom_minimum_size = Vector2(300, 0)
+	panel.custom_minimum_size = Vector2(250, 0)
 	root.add_child(panel)
 	var box: VBoxContainer = VBoxContainer.new()
 	panel.add_child(box)
-	info = make_label(box, "", 22)
+	info = make_label(box, "", 18)
 	info.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hunger_bar = _bar(box, "Pet bhara")
 	mood_bar = _bar(box, "Mood")
-	make_button(box, "Khana (30)", _eat)
+	make_button(box, "Khana (30)", _eat).custom_minimum_size = Vector2(0, 48)
 	_refresh()
 
 func _bar(parent: Node, title: String) -> ProgressBar:
-	make_label(parent, title, 18)
+	var row: HBoxContainer = HBoxContainer.new()
+	parent.add_child(row)
+	var l: Label = make_label(row, title, 16)
+	l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	l.custom_minimum_size = Vector2(80, 0)
 	var p: ProgressBar = ProgressBar.new()
-	p.custom_minimum_size = Vector2(0, 24)
-	parent.add_child(p)
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(p)
 	return p
 
 func _eat() -> void:
