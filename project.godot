@@ -20,6 +20,8 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [autoload]
+VoiceMission="*res://scripts/plugins/VoiceMission.gd"
+MissionJuice="*res://scripts/plugins/MissionJuice.gd"
 
 MzBank="*res://scripts/plugins/EconomyBank.gd"
 MzHUD="*res://scripts/plugins/RealLifeHUD.gd"

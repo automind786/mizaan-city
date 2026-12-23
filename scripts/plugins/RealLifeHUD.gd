@@ -15,6 +15,7 @@ var ticks: int = 0
 var t: float = 0.0
 
 func _ready() -> void:
+	preload("res://scripts/plugins/HudDeclutter.gd").apply(self)
 	setup_ui(80)
 	s = load_state("life", s)
 	fx = Control.new()

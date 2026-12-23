@@ -54,3 +54,8 @@ func show_market() -> void:
 		if id == "shoes" and owns(id):
 			b.text = "Badge mil gaya: Fit Walker"
 			b.disabled = true
+
+
+# Optional voice order. Manual buying is unchanged.
+func voice_order(drink: String = "tea") -> void:
+	VoiceMission.start(drink)
